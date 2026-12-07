@@ -2580,6 +2580,7 @@
       const mb = lock.free[1].length;
       const unitWord = lock.lineType === 'row' ? '行' : '列';
       const lineName = lineSpanText(lock.lines, lock.lineType);
+      const pre = lock.lineType === 'row' ? '' : ' ';
       return {
         color: PALETTE[a % PALETTE.length],
         parts: [
@@ -2587,7 +2588,7 @@
           { region: a },
           ` 只剩 ${ma} 格、`,
           { region: b },
-          ` 只剩 ${mb} 格，都在${lineName}里；两个色块各要一只奶龙，正好占满这${lock.lines.length === 2 ? '两' : ''}${unitWord}——其他颜色在${lineName}的 ${n} 格再放，`,
+          ` 只剩 ${mb} 格，都在${pre}${lineName}里；两个色块各要一只奶龙，正好占满这${lock.lines.length === 2 ? '两' : ''}${unitWord}——其他颜色在${pre}${lineName}的 ${n} 格再放，`,
           { region: a },
           ' 或 ',
           { region: b },
@@ -2600,7 +2601,6 @@
     const block = { region: lock.region };
     const lineName = lock.lineType === 'row' ? `第 ${lock.line + 1} 行` : `${colLetter(lock.line)} 列`;
     const pre = lock.lineType === 'row' ? '' : ' ';
-    const lineWord = lock.lineType === 'row' ? '这一行' : '这一列';
     if (lock.kind === 'region-row' || lock.kind === 'region-col') {
       const same = lock.lineType === 'row' ? '同行' : '同列';
       return {
@@ -2610,7 +2610,7 @@
           block,
           `只剩${pre}${lineName}的 ${m} 格，所以`,
           block,
-          `的奶龙只能在这 ${m} 格里；${same}其他颜色的 ${n} 格再放就会让${lineWord}出现两只，所以要打叉。`
+          `的奶龙只能在这 ${m} 格里；${same}其他颜色的 ${n} 格再放就会让${lineName}出现两只，所以要打叉。`
         ]
       };
     }
@@ -2635,7 +2635,7 @@
       if (type === 'region') {
         return [{ color, parts: [{ region: index }, '只有一格，奶龙只能放这里。'] }];
       }
-      return [{ color, text: `${unitPhrase(type)}只有一格，奶龙只能放这里。` }];
+      return [{ color, text: `${unitPhrase(type, index)}只有一格，奶龙只能放这里。` }];
     }
 
     const counts = { row: 0, col: 0, region: 0, adj: 0, mark: 0 };
@@ -2674,7 +2674,7 @@
     const steps = [
       type === 'region'
         ? { color, parts: [`「${RULE_NAME[type]}」`, { region: index }, '只剩这一格没被排除。'] }
-        : { text: `「${RULE_NAME[type]}」${unitPhrase(type)}只剩这一格没被排除。` },
+        : { text: `「${RULE_NAME[type]}」${unitPhrase(type, index)}只剩这一格没被排除。` },
       parts.length ? { text: `其他格子：${parts.join('，')}。` } : null
     ];
     return steps.filter(Boolean);
@@ -2901,9 +2901,10 @@
     return null;
   }
 
-  function unitPhrase(type) {
-    if (type === 'row') return '这一行';
-    if (type === 'col') return '这一列';
+  // 行/列名直接写成具体坐标，避免“这一行”看不出指哪一行
+  function unitPhrase(type, index) {
+    if (type === 'row') return `第 ${index + 1} 行`;
+    if (type === 'col') return `${colLetter(index)} 列`;
     return '这个色块';
   }
 
@@ -2978,8 +2979,10 @@
     }
     if (!entries.length) return rest === 1 ? '只剩 1 格，但它被规则排除' : `剩下的 ${rest} 格都被规则排除`;
     if (rest === 1) return `只剩 1 格：${entries[0].full}`;
-    const parts = entries.map((item) => `${item.n} 格${item.short}`);
     const lead = counts.mark ? `剩下的 ${rest} 格` : `全部 ${cells.length} 格`;
+    // 只有一种原因时不再重复报数：“剩下的 2 格：2 格被推1封住” → “剩下的 2 格被推1封住”
+    if (entries.length === 1) return `${lead}${entries[0].short}`;
+    const parts = entries.map((item) => `${item.n} 格${item.short}`);
     return `${lead}：${parts.join('、')}`;
   }
 
@@ -3050,6 +3053,7 @@
   // 这一格为什么被锁排除：先交代锁的前提（哪个色块、哪几行），再说结论
   function lockDetailParts(n, lock) {
     const lineWord = lock.lineType === 'row' ? '行' : '列';
+    const pre = lock.lineType === 'row' ? '' : ' ';
     if (lock.kind === 'regions-row' || lock.kind === 'regions-col') {
       const [a, b] = lock.regions;
       const lineName = lineSpanText(lock.lines, lock.lineType);
@@ -3058,13 +3062,12 @@
         { region: a },
         ` 和 `,
         { region: b },
-        ` 的可放格只落在${lineName}，两个色块正好占满这${lock.lines.length === 2 ? '两' : ''}${lineWord}；同${lineWord}其他颜色格不能放。`
+        ` 的可放格只落在${pre}${lineName}，两个色块正好占满这${lock.lines.length === 2 ? '两' : ''}${lineWord}；同${lineWord}其他颜色格不能放。`
       ];
     }
     const block = { region: lock.region };
     const m = lock.free ? lock.free.length : 0;
     const lineName = lock.lineType === 'row' ? `第 ${lock.line + 1} 行` : `${colLetter(lock.line)} 列`;
-    const pre = lock.lineType === 'row' ? '' : ' ';
     if (lock.kind === 'region-row') {
       return [`第 ${n} 格：`, block, ` 只剩${pre}${lineName}的 ${m} 格，这一行归它；同行其他颜色格不能放。`];
     }
@@ -3081,6 +3084,7 @@
   function lockPremiseStep(lock) {
     const lineWord = lock.lineType === 'row' ? '行' : '列';
     const lineName = lineSpanText(lock.lines || [lock.line], lock.lineType);
+    const pre = lock.lineType === 'row' ? '' : ' ';
     if (lock.kind === 'regions-row' || lock.kind === 'regions-col') {
       const [a, b] = lock.regions;
       return [
@@ -3088,12 +3092,11 @@
         { region: a },
         ` 剩 ${lock.free[0].length} 格、`,
         { region: b },
-        ` 剩 ${lock.free[1].length} 格，全部落在${lineName}里；两个色块各要一只奶龙，这${lock.lines.length === 2 ? '两' : ''}${lineWord}正好归它们。`
+        ` 剩 ${lock.free[1].length} 格，全部落在${pre}${lineName}里；两个色块各要一只奶龙，这${lock.lines.length === 2 ? '两' : ''}${lineWord}正好归它们。`
       ];
     }
     const block = { region: lock.region };
     const m = lock.free ? lock.free.length : 0;
-    const pre = lock.lineType === 'row' ? '' : ' ';
     if (lock.kind === 'region-row' || lock.kind === 'region-col') {
       return [
         '先看这里：',
@@ -3194,12 +3197,13 @@
     }
 
     const [type, index] = place.unit;
-    const unitParts = type === 'region' ? [{ region: index }] : [type === 'row' ? '这一行' : '这一列'];
+    const unitParts = type === 'region' ? [{ region: index }] : [unitPhrase(type, index)];
     const lead = type === 'region' ? '里' : '';
     const tail = type === 'region' ? ' ' : '';
+    const sp = type === 'col' ? ' ' : '';
     return [
       ...unitParts,
-      `${lead}另外 ${place.others.length} 格${reason}，所以`,
+      `${lead}另外 ${place.others.length} 格${reason}，所以${sp}`,
       ...unitParts,
       `${tail}的奶龙只能放在推${mark}`
     ];
@@ -3210,6 +3214,28 @@
     const place = candidate.trace && candidate.trace.find((item) => item.type === 'place');
     if (!place) return null;
     return probePlaceParts(place, 1, [candidate.r, candidate.c], forcedIndexMap(candidate.trace));
+  }
+
+  // 结论里第一次提到“推N”时，用一句话交代它的来历：假设下该单元只剩它能放
+  function probeOriginParts(candidate, marks) {
+    const places = (candidate.trace || []).filter((item) => item.type === 'place');
+    const parts = [];
+    for (let i = 0; i < marks.length; i++) {
+      if (i) parts.push('、');
+      parts.push(`推${marks[i]}`);
+      const entry = places[marks[i] - 1];
+      if (!entry || !entry.unit) continue;
+      const [unitType, unitIndex] = entry.unit;
+      parts.push('（');
+      if (unitType === 'region') {
+        parts.push({ region: unitIndex }, ' 只剩它能放');
+      } else {
+        parts.push(`${unitPhrase(unitType, unitIndex)}只剩它能放`);
+      }
+      parts.push('）');
+    }
+    parts.push('是假设下推出来的奶龙');
+    return parts;
   }
 
   // 详情页：逐格说明“为什么”，并把“推出的奶龙”指到具体的推1/推2
@@ -3232,9 +3258,10 @@
         ]
       });
     } else {
-      const line = type === 'row' ? '这一行' : '这一列';
+      const line = unitPhrase(type, index);
+      const sp = type === 'col' ? ' ' : '';
       steps.push({
-        text: `红色内框是${line}，共 ${blocked.length} 格${marked ? `，其中 ${marked} 格已打叉` : ''}；剩下 ${rest} 格按红框里的数字看：`
+        text: `红色内框是${sp}${line}，共 ${blocked.length} 格${marked ? `，其中 ${marked} 格已打叉` : ''}；剩下 ${rest} 格按红框里的数字看：`
       });
     }
 
@@ -3280,9 +3307,9 @@
             if (fuType === 'region') {
               parts.push('：它所在的 ');
               parts.push({ region: fuIndex });
-              parts.push(' 只剩它一格。');
+              parts.push(' 只剩它能放。');
             } else {
-              parts.push(`：它所在的${fuType === 'row' ? '那一行' : '那一列'}只剩它一格。`);
+              parts.push(`：它所在的${fuType === 'col' ? ' ' : ''}${unitPhrase(fuType, fuIndex)}只剩它能放。`);
             }
           } else {
             parts.push(`${forceLabel}是假设下推出来的奶龙。`);
@@ -3300,7 +3327,7 @@
       steps.push({ text: `第 ${n} 格：被规则排除，所以不能放。` });
     }
 
-    const line = type === 'row' ? '整行' : type === 'col' ? '整列' : '整个色块';
+    const line = type === 'region' ? '整个色块' : unitPhrase(type, index);
     const lead = rest === 1 ? '剩下的 1 格也放不了' : `剩下的 ${rest} 格都放不了`;
     const tail = `${lead}，${line}都没有位置放奶龙；假设不成立，所以橙色虚线格不能放。`;
     if (type === 'region') {
@@ -3322,9 +3349,20 @@
     if (type === 'region') {
       verdict.push('红色内框里的 ', { region: index }, `${counts}，整个色块都没有位置放奶龙；所以这格不能放。`);
     } else {
-      const line = type === 'row' ? '行' : '列';
-      verdict.push(`${unitPhrase(type)}${counts}，整${line}都没有位置放奶龙；所以这格不能放。`);
+      // 结论里的行/列也写全坐标，避免“整行”看不出是哪一行
+      verdict.push(`${unitPhrase(type, index)}${counts}，${unitPhrase(type, index)}都没有位置放奶龙；所以这格不能放。`);
     }
+
+    // 结论里用到的“推N”，如果前面没解释过它是怎么来的，先补一句来历
+    const usedMarks = counts.match(/推\d+/g) || [];
+    const explained = lemma ? new Set(['推1']) : new Set();
+    const freshMarks = [];
+    for (let i = 0; i < usedMarks.length; i++) {
+      if (explained.has(usedMarks[i])) continue;
+      explained.add(usedMarks[i]);
+      freshMarks.push(Number(usedMarks[i].slice(1)));
+    }
+    const origin = freshMarks.length ? probeOriginParts(candidate, freshMarks) : null;
 
     // 有锁排除时，先把锁的依据讲清楚，再给“整行没位置”的结论
     const premises = lockPremiseParts(candidate);
@@ -3332,6 +3370,7 @@
       const head = ['假设橙色虚线格是奶龙。'];
       if (lemma) head.push(...lemma, '；');
       const steps = [{ parts: head }];
+      if (origin) steps.push({ parts: [...origin, '。'] });
       for (let i = 0; i < premises.length; i++) steps.push({ parts: premises[i] });
       steps.push({ parts: verdict });
       return steps;
@@ -3339,6 +3378,7 @@
 
     const parts = ['假设橙色虚线格是奶龙，'];
     if (lemma) parts.push(...lemma, '；');
+    if (origin) parts.push(...origin, '；');
     parts.push(...verdict);
     return [{ parts }];
   }
@@ -3366,7 +3406,7 @@
       mode: 'fix',
       target: [fix.r, fix.c],
       marks: [],
-      steps: [{ text: '这个叉打错了：这一行其他候选格都放不了，只有绿色格能放奶龙。' }],
+      steps: [{ text: `这个叉打错了：第 ${fix.r + 1} 行其他候选格都放不了，只有绿色格能放奶龙。` }],
       rule: 'fix',
       color: PALETTE[state.level.regions[fix.r][fix.c] % PALETTE.length],
       title: '这个叉打错了'
@@ -3426,7 +3466,7 @@
     const type = unit[0];
     const color = PALETTE[state.level.regions[fix[0]][fix[1]] % PALETTE.length];
     return [
-      { color, text: `「${RULE_NAME[type]}」${unitPhrase(type)}没有别的空位，只有绿色格能放奶龙；这个叉打错了。` }
+      { color, text: `「${RULE_NAME[type]}」${unitPhrase(type, unit[1])}没有别的空位，只有绿色格能放奶龙；这个叉打错了。` }
     ];
   }
 
@@ -3491,7 +3531,7 @@
       const moreSteps = singleSteps(target.type, target.index, target.cell);
       const targetStep = target.type === 'region'
         ? { parts: ['打叉后，', { region: target.index }, `只剩这一格；${RULE_NAME[target.type]}，所以奶龙放这里。`] }
-        : { text: `打叉后，${unitPhrase(target.type)}只剩这一格；${RULE_NAME[target.type]}，所以奶龙放这里。` };
+        : { text: `打叉后，${unitPhrase(target.type, target.index)}只剩这一格；${RULE_NAME[target.type]}，所以奶龙放这里。` };
       const compactSteps = planMarks.length
         ? [...steps, targetStep].filter(Boolean)
         : moreSteps;
